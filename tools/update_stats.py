@@ -42,11 +42,21 @@ def main():
     print("updated", channel)
     if "--no-push" in sys.argv:
         return
+    quiet = {"creationflags": 0x08000000} if sys.platform == "win32" else {}  # no console window
     git = ["git", "-C", str(REPO), "-c", "user.name=Kaydn Roberts", "-c", "user.email=kdizzle20001@gmail.com"]
-    subprocess.run(git + ["add", "stats.json"], check=True)
-    subprocess.run(git + ["commit", "-q", "-m", "Update channel stats"], check=True)
-    subprocess.run(git + ["push", "-q"], check=True)
+    subprocess.run(git + ["add", "stats.json"], check=True, **quiet)
+    subprocess.run(git + ["commit", "-q", "-m", "Update channel stats"], check=True, **quiet)
+    subprocess.run(git + ["push", "-q"], check=True, **quiet)
 
 
 if __name__ == "__main__":
-    main()
+    # Log every run (the scheduled task runs windowless, so this is the only output).
+    log = REPO / "tools" / "update_stats.log"
+    try:
+        main()
+        msg = "ok"
+    except Exception as e:  # noqa: BLE001
+        msg = f"FAILED: {e!r}"
+    with open(log, "a", encoding="utf-8") as f:
+        f.write(f"{datetime.datetime.now():%Y-%m-%d %H:%M} {msg}
+")
