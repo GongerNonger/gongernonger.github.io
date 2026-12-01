@@ -162,7 +162,7 @@ const tile = (w) => {
   const tag = w.href ? `a class="tile" href="${w.href}" target="_blank" rel="noopener"` : `div class="tile"`;
   return `<${tag}>
     <div class="m">${tileMedia(w)}</div>
-    <div class="meta"><h3>${w.title}</h3><span class="num">${w.stat}</span><span class="cl">${w.client} · ${w.kind}</span><span class="nl">${w.statLabel}</span></div>
+    <div class="meta"><h3>${w.title}</h3><span class="num"${w.live ? ` data-live="${w.live}"` : ""}>${w.stat}</span><span class="cl">${w.client} · ${w.kind}</span><span class="nl">${w.statLabel}</span></div>
     <p class="line">${w.line}</p>${w.tools ? `<p class="tools mono">${w.tools}</p>` : ""}
     <div class="rule"></div>
   </${w.href ? "a" : "div"}>`;
@@ -172,6 +172,14 @@ document.getElementById("grid3").innerHTML = CAMPAIGNS.map(tile).join("");
 document.getElementById("mail").href = "mailto:" + CONTACT.email;
 document.getElementById("li").href = CONTACT.linkedin;
 document.getElementById("gh").href = CONTACT.github;
+// Live channel numbers: stats.json is refreshed daily from the YouTube API (tools/update_stats.py).
+fetch("stats.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : null).then((s) => {
+  if (!s) return;
+  const v = s.channel.views, fmt = {
+    views: v >= 1e6 ? (Math.floor(v / 1e4) / 100).toFixed(2) + "M" : Math.floor(v / 1e3) + "K",
+    "views-full": v.toLocaleString("en-US"), videos: s.channel.videos.toLocaleString("en-US") };
+  document.querySelectorAll("[data-live]").forEach((el) => { el.textContent = fmt[el.dataset.live] ?? el.textContent; });
+}).catch(() => {});
 document.querySelectorAll(".tile").forEach((t) => t.addEventListener("pointermove", (e) => {
   const b = t.querySelector(".m").getBoundingClientRect();
   t.style.setProperty("--mx", ((e.clientX - b.left) / b.width) * 100 + "%"); t.style.setProperty("--my", ((e.clientY - b.top) / b.height) * 100 + "%");
