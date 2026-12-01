@@ -58,5 +58,4 @@ if __name__ == "__main__":
     except Exception as e:  # noqa: BLE001
         msg = f"FAILED: {e!r}"
     with open(log, "a", encoding="utf-8") as f:
-        f.write(f"{datetime.datetime.now():%Y-%m-%d %H:%M} {msg}
-")
+        f.write(f"{datetime.datetime.now():%Y-%m-%d %H:%M} {msg}" + chr(10))
