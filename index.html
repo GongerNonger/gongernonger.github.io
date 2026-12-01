@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaydn Roberts · Creative Technologist</title>
+<meta name="description" content="Kaydn Roberts, creative technologist: real-time graphics, game mods, 3D tools and AI video pipelines, with a marketing degree behind them.">
+<meta property="og:title" content="Kaydn Roberts · Creative Technologist">
+<meta property="og:description" content="Real-time skies, game mods, 3D tools and AI video pipelines. Open to full-time, contract and part-time work.">
+<meta property="og:image" content="https://gongernonger.github.io/media/auroras.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%2305060b'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23ffb347'/%3E%3Ccircle cx='19' cy='14' r='9' fill='%2305060b'/%3E%3C/svg%3E">
+<!-- The sky is a live WebGL shader: scroll and the moon crosses the sun (totality, corona, diamond ring),
+     then dawn breaks into the work. The cursor stirs the aurora. -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --void:#05060b; --line:#e8e8ec; --day:#f1eee8; --ink:#101218; --ink2:#5b5f6b;
+  --aur:#4dffb0; --mag:#ff5bd0; --sun:#ffb347;
+  --display:"Schibsted Grotesk",sans-serif; --mono:"IBM Plex Mono",monospace;
+  --out:cubic-bezier(.16,1,.3,1);
+}
+*{box-sizing:border-box;margin:0}
+html{background:var(--void);color:var(--line);font:400 17px/1.6 var(--display)}
+body{overflow-x:hidden}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--aur);outline-offset:3px}
+.mono{font:500 11px/1.4 var(--mono);letter-spacing:.16em;text-transform:uppercase}
+
+nav{position:fixed;top:0;left:0;right:0;z-index:30;display:flex;justify-content:space-between;align-items:center;padding:20px clamp(16px,4vw,48px);mix-blend-mode:difference;color:#fff}
+nav .links{display:flex;gap:clamp(12px,2.5vw,30px)}
+nav a{text-decoration:none}
+
+.sky{position:relative;height:320vh}
+.stage{position:sticky;top:0;height:100svh;overflow:hidden}
+#gl{position:absolute;inset:0;width:100%;height:100%}
+.beat{position:absolute;left:clamp(16px,5vw,72px);right:clamp(16px,5vw,72px);transition:opacity .6s var(--out),transform .8s var(--out)}
+.beat.off{opacity:0;transform:translateY(20px);pointer-events:none}
+.b1{bottom:16vh}
+.b1 h1{font:900 clamp(56px,11vw,184px)/.82 var(--display);letter-spacing:-.045em}
+.b1 h1 span{display:block;color:transparent;-webkit-text-stroke:1.5px rgba(232,232,236,.75)}
+.b1 p{margin-top:24px;max-width:36ch;font-size:clamp(18px,1.6vw,22px);color:#c9cbd4}
+.b1 .scroll{margin-top:26px;display:flex;align-items:center;gap:12px;color:var(--aur)}
+.b1 .scroll i{width:1px;height:40px;background:linear-gradient(var(--aur),transparent);animation:drip 2s ease-in-out infinite}
+@keyframes drip{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+.b2{top:50%;transform:translateY(-50%);text-align:center}
+.b2.off{transform:translateY(-40%)}
+.b2 h2{font:500 clamp(28px,3.6vw,56px)/1.1 var(--display);letter-spacing:-.02em;max-width:22ch;margin:0 auto}
+.b2 p{margin-top:16px;color:#9fa3b0}
+.hud{position:absolute;left:clamp(16px,5vw,72px);right:clamp(16px,5vw,72px);top:84px;display:flex;justify-content:space-between;color:#8d91a0}
+.hud b{color:var(--line);font-weight:500}
+.cover{position:absolute;inset:0;background:var(--day);opacity:0;pointer-events:none}
+
+/* DAY: the work */
+.day{background:var(--day);color:var(--ink);position:relative;z-index:2}
+.work{padding:70px clamp(16px,5vw,72px) 80px}
+.work .top{display:flex;justify-content:space-between;align-items:end;gap:30px;flex-wrap:wrap;border-bottom:1px solid #10121822;padding-bottom:26px}
+.work h2{font:900 clamp(40px,6vw,96px)/.9 var(--display);letter-spacing:-.04em;max-width:12ch}
+.work .top p{max-width:38ch;color:var(--ink2)}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:clamp(18px,2.4vw,34px);margin-top:44px}
+.tile{display:block;text-decoration:none;position:relative}
+.tile:nth-child(3n+1){grid-column:1/-1}
+.tile .m{position:relative;aspect-ratio:16/9;overflow:hidden;background:#000;border-radius:4px}
+.tile:nth-child(3n+1) .m{aspect-ratio:21/9}
+.tile .m img,.tile .m video{width:100%;height:100%;object-fit:cover;display:block;transition:transform 1s var(--out),filter .6s}
+.tile:hover .m img,.tile:hover .m video{transform:scale(1.035)}
+.tile .m::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.18),transparent 40%);opacity:0;transition:opacity .4s}
+.tile:hover .m::after{opacity:1}
+.tile .meta{display:grid;grid-template-columns:1fr auto;gap:4px 20px;margin-top:14px;align-items:baseline}
+.tile h3{font:700 clamp(20px,2vw,30px)/1.1 var(--display);letter-spacing:-.02em}
+.tile .num{font:900 clamp(22px,2.4vw,38px)/1 var(--display);letter-spacing:-.03em;text-align:right}
+.tile .cl{color:var(--ink2);font-size:15px}
+.tile .nl{font:500 10px/1.3 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink2);text-align:right}
+.tile .line{margin-top:10px;max-width:60ch;font-size:16px;line-height:1.5}
+.tile .tools{margin-top:8px;color:var(--ink2)}
+a.tile h3::after{content:" ↗";font-weight:500;color:var(--ink2)}
+.sub{margin-top:clamp(70px,9vw,120px)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(18px,2.4vw,34px);margin-top:44px}
+.grid3 .tile .m{aspect-ratio:16/10}
+.grid3 .tile:nth-child(3n+1){grid-column:auto}
+.about{padding:0 clamp(16px,5vw,72px) clamp(70px,9vw,120px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:clamp(24px,5vw,80px);align-items:start}
+.about h2{font:900 clamp(40px,6vw,96px)/.9 var(--display);letter-spacing:-.04em;border-top:1px solid #10121822;padding-top:26px}
+.about .txt{border-top:1px solid #10121822;padding-top:26px}
+.about p+p{margin-top:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.chips span{font:500 11px/1 var(--mono);letter-spacing:.08em;padding:9px 12px;border:1px solid #10121833;border-radius:999px}
+.rule{height:1px;background:#10121822;margin-top:16px;position:relative;overflow:hidden}
+.rule::after{content:"";position:absolute;inset:0;background:var(--ink);transform:scaleX(0);transform-origin:left;transition:transform .8s var(--out)}
+.tile:hover .rule::after{transform:scaleX(1)}
+
+.contact{background:var(--void);color:var(--line);padding:clamp(70px,10vw,150px) clamp(16px,5vw,72px);position:relative;overflow:hidden}
+.contact h2{font:900 clamp(44px,8vw,132px)/.88 var(--display);letter-spacing:-.045em;max-width:11ch}
+.contact h2 em{font-style:normal;background:linear-gradient(90deg,var(--aur),var(--mag));-webkit-background-clip:text;background-clip:text;color:transparent}
+.contact p{margin-top:22px;max-width:40ch;color:#a9adb9}
+.btns{display:flex;gap:14px;margin-top:30px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:15px 22px;border-radius:999px;background:var(--line);color:var(--void);font:700 15px var(--display);text-decoration:none;transition:transform .3s var(--out),background .3s}
+.btn:hover{background:var(--aur);transform:translateY(-2px)}
+.btn.ghost{background:transparent;color:var(--line);border:1px solid #ffffff44}
+footer{padding:24px clamp(16px,5vw,72px);background:var(--void);color:#6c707c}
+
+@media (max-width:800px){
+  .grid,.grid3,.about{grid-template-columns:1fr}
+  .about .txt{border-top:0;padding-top:0}
+  .tile:nth-child(3n+1) .m{aspect-ratio:16/9}
+  .hud{display:none}
+  nav .links a:not(:last-child){display:none}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script src="work.js"></script>
+</head>
+<body>
+<nav><a href="#" class="mono">Kaydn Roberts</a><div class="links mono"><a href="#work">Work</a><a href="#about">About</a><a href="Kaydn_Roberts_Resume.pdf">Resume</a><a href="#contact">Hire me ↗</a></div></nav>
+
+<section class="sky" id="sky">
+  <div class="stage">
+    <canvas id="gl" aria-hidden="true"></canvas>
+    <div class="hud mono"><span>Live sky · <b id="clock">--:--</b></span><span>Coverage <b id="cov">0%</b></span></div>
+    <div class="beat b1" id="b1">
+      <h1>Kaydn <span>Roberts</span></h1>
+      <p>Creative technologist. I build real-time skies, game mods, 3D tools and AI video pipelines, and I know how to get people to watch them.</p>
+      <div class="scroll mono"><i></i>Scroll to the eclipse</div>
+    </div>
+    <div class="beat b2 off" id="b2">
+      <p class="mono" style="color:var(--mag)">Totality</p>
+      <h2>Every so often, something is worth stopping for.</h2>
+      <p>This sky is a live shader running in your browser, the same tech as my Vintage Story mods.</p>
+    </div>
+    <div class="cover" id="cover"></div>
+  </div>
+</section>
+
+<div class="day">
+  <section class="work" id="work">
+    <div class="top"><h2>Things I built.</h2><p>Mods people play, tools that run in the browser, and a pipeline that makes video on its own. Click through to the live ones.</p></div>
+    <div class="grid" id="grid"></div>
+    <div class="top sub"><h2>Campaigns &amp; channels.</h2><p>The marketing side: short-form work for brands and a channel built from zero.</p></div>
+    <div class="grid3" id="grid3"></div>
+  </section>
+
+  <section class="about" id="about">
+    <h2>About.</h2>
+    <div class="txt">
+      <p>I graduated from Utah Valley University with a B.S. in Digital Marketing in 2026, and I'm finishing a second degree in Entrepreneurship. The building side I taught myself: shaders, game modding, 3D, and working with AI agents every day.</p>
+      <p>Right now I work part-time at GEDE on Counterpart, an AI-native CRM (Next.js, TypeScript, Postgres). I'm looking for my next role as a creative technologist, technical artist or motion designer, remote or somewhere new.</p>
+      <div class="chips"><span>TypeScript</span><span>React / Next.js</span><span>three.js</span><span>GLSL / WebGL</span><span>C#</span><span>Java</span><span>Python</span><span>Blender</span><span>Unreal Engine 5</span><span>Blockbench</span><span>AI agents + MCP</span><span>ComfyUI</span><span>Short-form video</span><span>YouTube analytics</span></div>
+    </div>
+  </section>
+</div>
+
+<section class="contact" id="contact">
+  <h2>Let's make people <em>look up.</em></h2>
+  <p>Open to full-time, contract and part-time work. Remote, or I'll relocate. Tell me what you're making.</p>
+  <div class="btns"><a class="btn" id="mail" href="#">Email me →</a><a class="btn ghost" href="Kaydn_Roberts_Resume.pdf">Resume (PDF)</a><a class="btn ghost" id="li" href="#">LinkedIn</a><a class="btn ghost" id="gh" href="#">GitHub</a></div>
+</section>
+<footer class="mono">© 2026 Kaydn Roberts · The sky at the top is a live WebGL shader</footer>
+
+<script>
+// ---------- work grids ----------
+const tile = (w) => {
+  const tag = w.href ? `a class="tile" href="${w.href}" target="_blank" rel="noopener"` : `div class="tile"`;
+  return `<${tag}>
+    <div class="m">${tileMedia(w)}</div>
+    <div class="meta"><h3>${w.title}</h3><span class="num">${w.stat}</span><span class="cl">${w.client} · ${w.kind}</span><span class="nl">${w.statLabel}</span></div>
+    <p class="line">${w.line}</p>${w.tools ? `<p class="tools mono">${w.tools}</p>` : ""}
+    <div class="rule"></div>
+  </${w.href ? "a" : "div"}>`;
+};
+document.getElementById("grid").innerHTML = BUILT.map(tile).join("");
+document.getElementById("grid3").innerHTML = CAMPAIGNS.map(tile).join("");
+document.getElementById("mail").href = "mailto:" + CONTACT.email;
+document.getElementById("li").href = CONTACT.linkedin;
+document.getElementById("gh").href = CONTACT.github;
+document.querySelectorAll(".tile").forEach((t) => t.addEventListener("pointermove", (e) => {
+  const b = t.querySelector(".m").getBoundingClientRect();
+  t.style.setProperty("--mx", ((e.clientX - b.left) / b.width) * 100 + "%"); t.style.setProperty("--my", ((e.clientY - b.top) / b.height) * 100 + "%");
+}));
+autoplayInView();
+setInterval(() => { document.getElementById("clock").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }, 1000);
+
+// ---------- the sky ----------
+const cv = document.getElementById("gl");
+const gl = cv.getContext("webgl", { antialias: false, premultipliedAlpha: false });
+const VS = `attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
+const FS = `precision highp float;
+uniform vec2 R; uniform float T; uniform float P; uniform vec2 M;
+float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return s;}
+float disc(vec2 p,vec2 c,float r,float soft){return 1.-smoothstep(r-soft,r+soft,length(p-c));}
+void main(){
+  vec2 uv=gl_FragCoord.xy/R.y; float A=R.x/R.y; float x=uv.x/A;
+  // eclipse geometry (aspect-correct units)
+  vec2 sunC=vec2(A*.70,.70); float r=.075;
+  float k=clamp(P/.55,0.,1.);                       // moon travel up to totality
+  float k2=clamp((P-.55)/.45,0.,1.);                // and away after
+  vec2 moonC=mix(vec2(A*.70-.34,.80),sunC,smoothstep(0.,1.,k));
+  moonC=mix(moonC,sunC+vec2(.30,-.10),smoothstep(0.,1.,k2));
+  float sep=length(moonC-sunC);
+  float cov=clamp(1.-sep/(2.*r),0.,1.); cov=cov*cov*(3.-2.*cov);
+  float tot=smoothstep(.9,1.,cov);
+  // sky: dusk -> totality night
+  vec3 top=mix(vec3(.035,.05,.14),vec3(.006,.008,.02),cov);
+  vec3 hor=mix(vec3(.55,.28,.32),vec3(.10,.07,.12),cov);
+  vec3 col=mix(hor,top,smoothstep(.05,.75,uv.y));
+  // horizon 360-degree glow during totality (real eclipses do this)
+  col+=vec3(.9,.45,.2)*tot*.18*exp(-uv.y*6.);
+  // stars, brighter as it darkens
+  vec2 sg=floor(gl_FragCoord.xy/2.5); float st=step(.9965,h(sg))*(.35+.65*cov)*(.6+.4*sin(T*2.+h(sg+3.)*30.));
+  col+=st*smoothstep(.25,.6,uv.y);
+  // aurora: folded curtains with rays; the cursor stirs them
+  vec3 aur=vec3(0.);
+  float stir=exp(-pow((x-M.x)*3.,2.))*.05*smoothstep(.0,1.,M.y);
+  for(int i=0;i<4;i++){
+    float fi=float(i);
+    float base=.47+fi*.06+.06*sin(x*2.6+T*.07+fi*1.9)+.11*(fbm(vec2(x*2.2+fi*3.1,T*.035))-.5)+stir*sin(T*1.7+fi);
+    float d=uv.y-base;
+    float body=d>0.?exp(-d*(5.5-fi*.6)):exp(d*60.);
+    float rays=.45+.55*n(vec2(x*55.+fi*13.,T*.25+fi));
+    rays*=.6+.4*n(vec2(x*9.-T*.15,fi));
+    vec3 c=mix(vec3(.25,1.,.62),vec3(1.,.32,.78),smoothstep(.0,.28,d));
+    aur+=c*body*rays*(.55-fi*.1);
+  }
+  aur*=smoothstep(.12,.32,uv.y)*(.5+.9*cov);
+  col+=aur*.9;
+  // sun, the moon, corona, diamond ring
+  float sunD=disc(uv,sunC,r,.003);
+  float moonD=disc(uv,moonC,r*1.02,.002);
+  float rs=length(uv-sunC);
+  col+=vec3(1.,.85,.6)*exp(-rs*14.)*(1.-cov)*.9;               // glare
+  col=mix(col,vec3(1.,.93,.78)*1.3,sunD*(1.-moonD));             // photosphere
+  vec2 dir=normalize(uv-sunC+1e-5);                     // seamless around the circle (no atan seam)
+  float streak=.55+.45*n(dir*2.6+vec2(T*.05,0.))+.4*pow(n(dir*7.+3.),3.);
+  float ang=0.;
+  float corona=exp(-(rs-r)*16.)*streak*step(r,rs);
+  col+=vec3(.9,.92,1.)*corona*tot*1.4;
+  float prom=smoothstep(.012,0.,abs(rs-r*1.03))*pow(n(dir*6.+vec2(0.,T*.1)),2.)*tot;  // pink prominences
+  col+=vec3(1.,.3,.6)*prom*1.6;
+  // diamond ring right before and after totality
+  float ring=smoothstep(.93,.985,cov)*(1.-smoothstep(.985,1.,cov));
+  vec2 rp=sunC+normalize(sunC-moonC+1e-4)*r;
+  float dr=length(uv-rp);
+  col+=vec3(1.)*ring*(exp(-dr*90.)*2.+ (exp(-abs(uv.y-rp.y)*260.)+exp(-abs(uv.x-rp.x)*260.))*exp(-dr*8.)*.6);
+  col=mix(col,vec3(0.),moonD*cov*(1.-sunD*0.));                   // moon is a black disc on the sun
+  // mountains
+  float ridge=.16+.07*fbm(vec2(x*3.,1.))+.025*n(vec2(x*18.,4.));
+  float ridge2=.11+.05*fbm(vec2(x*5.+7.,2.));
+  float m1=smoothstep(ridge+.002,ridge-.002,uv.y), m2=smoothstep(ridge2+.002,ridge2-.002,uv.y);
+  col=mix(col,vec3(.02,.025,.04)+aur*.05,m1);
+  col=mix(col,vec3(.008,.01,.016),m2);
+  col+=vec3(.3,1.,.6)*.04*smoothstep(.02,0.,abs(uv.y-ridge))*(1.-m2)*(.5+cov);  // aurora light on the snow rim
+  // grain
+  col+=(h(gl_FragCoord.xy+T)-.5)*.025;
+  gl_FragColor=vec4(pow(max(col,0.),vec3(.9)),1.);
+}`;
+function sh(t, s) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; }
+const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); gl.useProgram(pr);
+const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+const U = { R: gl.getUniformLocation(pr, "R"), T: gl.getUniformLocation(pr, "T"), P: gl.getUniformLocation(pr, "P"), M: gl.getUniformLocation(pr, "M") };
+let mouse = [0.5, 0], mTarget = [0.5, 0];
+addEventListener("pointermove", (e) => { mTarget = [e.clientX / innerWidth, 1]; });
+function size() { const d = Math.min(devicePixelRatio || 1, 1.5); cv.width = cv.clientWidth * d; cv.height = cv.clientHeight * d; gl.viewport(0, 0, cv.width, cv.height); }
+size(); addEventListener("resize", size);
+const sky = document.getElementById("sky"), b1 = document.getElementById("b1"), b2 = document.getElementById("b2"), cover = document.getElementById("cover"), covEl = document.getElementById("cov");
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let t0 = performance.now();
+function frame(now) {
+  const rect = sky.getBoundingClientRect();
+  const p = Math.min(1, Math.max(0, -rect.top / (rect.height - innerHeight)));
+  const eclipseP = Math.min(1, p / 0.82);
+  mouse[0] += (mTarget[0] - mouse[0]) * 0.05; mouse[1] += (mTarget[1] - mouse[1]) * 0.05; mTarget[1] *= 0.995;
+  gl.uniform2f(U.R, cv.width, cv.height); gl.uniform1f(U.T, reduce ? 10 : (now - t0) / 1000); gl.uniform1f(U.P, eclipseP); gl.uniform2f(U.M, mouse[0], mouse[1]);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  b1.classList.toggle("off", p > 0.16);
+  b2.classList.toggle("off", !(p > 0.36 && p < 0.62));
+  cover.style.opacity = Math.max(0, (p - 0.84) / 0.16).toFixed(3);   // dawn into the work
+  // same moon path as the shader, for the readout
+  const ss = (v) => v * v * (3 - 2 * v), k = ss(Math.min(1, eclipseP / 0.55)), k2 = ss(Math.max(0, Math.min(1, (eclipseP - 0.55) / 0.45)));
+  let mx = -0.34 * (1 - k), my = 0.10 * (1 - k); mx += (0.30 - mx) * k2; my += (-0.10 - my) * k2;
+  covEl.textContent = Math.round(Math.max(0, 1 - Math.hypot(mx, my) / 0.15) * 100) + "%";
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
